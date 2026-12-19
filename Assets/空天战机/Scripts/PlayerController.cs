@@ -1,0 +1,121 @@
+using UnityEngine;
+
+namespace KongTian
+{
+    /// <summary>玩家战斗机：WASD/方向键移动，机身随鼠标旋转，自动持续射击。</summary>
+    [RequireComponent(typeof(SpriteRenderer), typeof(CircleCollider2D), typeof(Rigidbody2D))]
+    public class PlayerController : MonoBehaviour, IDamageable
+    {
+        private float _hp = GameConfig.PlayerMaxHp;
+        private float _fireTimer;
+        private float _invincibleTimer;
+        private Vector2 _bounds;
+
+        private SpriteRenderer _sr;
+        private ObjectPool<Bullet> _bulletPool;
+        private GameManager _game;
+
+        public float Hp => _hp;
+        public float MaxHp => GameConfig.PlayerMaxHp;
+
+        /// <summary>重开：恢复满血、回中心、清除无敌闪烁与开火计时。</summary>
+        public void ResetForRestart()
+        {
+            _hp = GameConfig.PlayerMaxHp;
+            _fireTimer = 0f;
+            _invincibleTimer = 0f;
+            transform.position = Vector3.zero;
+            transform.up = Vector3.up;
+            if (_sr != null) _sr.enabled = true;
+        }
+
+        public void Init(ObjectPool<Bullet> bulletPool, GameManager game, Vector2 bounds)
+        {
+            _bulletPool = bulletPool;
+            _game = game;
+            _bounds = bounds;
+            _sr = GetComponent<SpriteRenderer>();
+            var customSprite = GameConfig.PlayerSprite;
+            _sr.sprite = customSprite != null ? customSprite : ShapeFactory.Player;
+            _sr.sortingOrder = 10;
+            float scale = GameConfig.PlayerScale;
+            transform.localScale = Vector3.one * (scale > 0f ? scale : 0.7f);
+            var col = GetComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.42f;
+            var rb = GetComponent<Rigidbody2D>();
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.useFullKinematicContacts = true;
+        }
+
+        private void Update()
+        {
+            if (_game == null || !_game.IsActivelyPlaying) return;
+
+            // --- 移动：WASD / 方向键，斜向归一化 ---
+            float h = Input.GetAxisRaw("Horizontal");
+            float v = Input.GetAxisRaw("Vertical");
+            Vector2 move = new Vector2(h, v);
+            if (move.sqrMagnitude > 1f) move.Normalize();
+            Vector2 pos = transform.position;
+            pos += move * (GameConfig.PlayerSpeed * Time.deltaTime);
+            pos.x = Mathf.Clamp(pos.x, -_bounds.x, _bounds.x);
+            pos.y = Mathf.Clamp(pos.y, -_bounds.y, _bounds.y);
+            transform.position = pos;
+
+            // --- 机身随鼠标旋转：机头（+Y）指向鼠标 ---
+            Vector3 mouseWorld = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+            Vector2 dir = (Vector2)mouseWorld - (Vector2)transform.position;
+            if (dir.sqrMagnitude > 0.0001f)
+                transform.up = dir.normalized;
+
+            // --- 自动持续射击 ---
+            _fireTimer -= Time.deltaTime;
+            if (_fireTimer <= 0f)
+            {
+                _fireTimer = GameConfig.PlayerFireInterval;
+                Fire();
+            }
+
+            // --- 受击无敌帧闪烁 ---
+            if (_invincibleTimer > 0f)
+            {
+                _invincibleTimer -= Time.deltaTime;
+                _sr.enabled = Mathf.FloorToInt(_invincibleTimer * 20f) % 2 == 0;
+                if (_invincibleTimer <= 0f) _sr.enabled = true;
+            }
+        }
+
+        private void Fire()
+        {
+            Vector2 dir = transform.up;
+            Vector2 spawnPos = (Vector2)transform.position + dir * 0.6f;
+            var bullet = _bulletPool.Get();
+            bullet.Init(spawnPos, dir, true, GameConfig.PlayerBulletDamage);
+            AudioManager.Play(AudioManager.Sfx.Shoot);
+        }
+
+        public void TakeDamage(int amount)
+        {
+            if (_game == null || !_game.IsActivelyPlaying) return;
+            if (_invincibleTimer > 0f) return;
+
+            _hp -= amount;
+            _invincibleTimer = GameConfig.PlayerInvincible;
+            _game.OnPlayerDamaged();
+            AudioManager.Play(AudioManager.Sfx.PlayerHit);
+            GameFeel.Shake(0.25f, 0.25f);
+            GameFeel.Flash(Color.red, 0.7f);   // 受击红闪
+            if (_hp <= 0f)
+            {
+                _hp = 0f;
+                _game.GameOver(false);
+            }
+        }
+    }
+
+    public interface IDamageable
+    {
+        void TakeDamage(int amount);
+    }
+}

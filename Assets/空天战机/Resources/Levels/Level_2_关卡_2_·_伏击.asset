@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc98aa2469e8538449772081dd4de30e, type: 3}
+  m_Name: "Level_2_\u5173\u5361_2_\xB7_\u4F0F\u51FB"
+  m_EditorClassIdentifier: 
+  levelName: "\u5173\u5361 2 \xB7 \u4F0F\u51FB"
+  levelIndex: 1
+  mode: 0
+  duration: 90
+  enemyPool: 00000000000000000100000002000000
+  spawnStartInterval: 1.7
+  spawnMinInterval: 0.5
+  spawnCurvePower: 1.6
+  waves: []
