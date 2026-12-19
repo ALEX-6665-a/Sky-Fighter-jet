@@ -12,6 +12,7 @@ namespace KongTian
         private Vector2 _bounds;
 
         private SpriteRenderer _sr;
+        private FighterModel _model;
         private ObjectPool<Bullet> _bulletPool;
         private GameManager _game;
 
@@ -27,6 +28,7 @@ namespace KongTian
             transform.position = Vector3.zero;
             transform.up = Vector3.up;
             if (_sr != null) _sr.enabled = true;
+            if (_model != null) _model.ResetPose();
         }
 
         public void Init(ObjectPool<Bullet> bulletPool, GameManager game, Vector2 bounds)
@@ -36,8 +38,9 @@ namespace KongTian
             _bounds = bounds;
             _sr = GetComponent<SpriteRenderer>();
             var customSprite = GameConfig.PlayerSprite;
-            _sr.sprite = customSprite != null ? customSprite : ShapeFactory.Player;
+            _sr.sprite = customSprite;
             _sr.sortingOrder = 10;
+            _model = FighterModel.Attach(_sr);
             float scale = GameConfig.PlayerScale;
             transform.localScale = Vector3.one * (scale > 0f ? scale : 0.7f);
             var col = GetComponent<CircleCollider2D>();
@@ -84,6 +87,7 @@ namespace KongTian
                 _sr.enabled = Mathf.FloorToInt(_invincibleTimer * 20f) % 2 == 0;
                 if (_invincibleTimer <= 0f) _sr.enabled = true;
             }
+            if (_model != null) _model.Fly(Vector2.Dot(move, transform.right), _sr.enabled);
         }
 
         private void Fire()

@@ -16,6 +16,7 @@ namespace KongTian
         private Color _baseColor;            // 正常显示色（自定义贴图为白色，占位图形为类型色）
 
         private SpriteRenderer _sr;
+        private FighterModel _model;
         private Transform _target;
         private GameManager _game;
         private ObjectPool<Enemy> _pool;
@@ -47,12 +48,13 @@ namespace KongTian
             }
 
             if (_sr == null) _sr = GetComponent<SpriteRenderer>();
-            // 美术资源：优先用场景配置物体拖入的 Sprite，否则用占位图形
+            // 场景指定的 Sprite 优先，否则按敌机类型装配模型。
             var customSprite = GameConfig.GetEnemySprite(type);
-            _sr.sprite = customSprite != null ? customSprite : ShapeFactory.Enemy;
+            _sr.sprite = customSprite;
             _baseColor = customSprite != null ? Color.white : _def.color; // 自定义贴图不再用颜色染色
             _sr.color = _baseColor;
             _sr.sortingOrder = 8;
+            _model = FighterModel.Attach(_sr, type);
             // 缩放：配置物体提供则用，否则按类型默认
             float configuredScale = GameConfig.GetEnemyScale(type);
             float defaultScale = type == GameConfig.EnemyType.Tank ? 0.9f
@@ -121,6 +123,7 @@ namespace KongTian
                 _sr.color = Mathf.FloorToInt(_flashTimer * 30f) % 2 == 0
                     ? Color.white : new Color(1f, 0.3f, 0.3f);
                 if (_flashTimer <= 0f) _sr.color = _baseColor;
+                if (_model != null) _model.Flash(_sr.color, _flashTimer > 0f);
             }
         }
 

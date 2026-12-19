@@ -33,7 +33,8 @@ Assets/空天战机/
 │   ├── FxManager.cs / HitParticle.cs  命中粒子
 │   ├── GameFeel.cs        屏幕震动 / 命中停顿 / 红闪
 │   ├── AudioManager.cs    程序化合成音效（无外部素材）
-│   └── ShapeFactory.cs / Starfield.cs  占位美术 + 星空背景
+│   ├── FighterModel.cs    玩家与四种敌机的低多边形模型
+│   └── ShapeFactory.cs / Starfield.cs  弹药、备用图形和星空背景
 ├── Editor/           编辑器工具（不进构建）
 │   ├── LevelAssetGenerator.cs  一键生成关卡可视化资源
 │   └── BuildScript.cs          一键构建 Windows 版本
@@ -65,14 +66,14 @@ Unity 顶部菜单 **空天战机**：
        └── 重甲机 Tank
    ```
 2. 点开任意子物体，Inspector 里的 `Actor Config` 组件可改：
-   - **Sprite**：把你的美术图片拖进来即可替换占位图形（留空则用代码生成的占位图）
+   - **Sprite**：留空时使用运行时生成的 3D 战机，拖入图片后该机型改用 2D 贴图。
    - **World Scale**：调大小
    - **Override Values**：勾选后，下面填的数值才生效（不勾则用默认）
    - 生命、速度、撞击伤害、得分、射击间隔、子弹伤害、颜色
 3. **换美术**：把图片导入 Unity → 在 Inspector 把 Texture Type 设为 `Sprite (2D and UI)` → Apply → 拖到配置物体的 Sprite 字段 → Ctrl+S 保存场景
 4. 保存场景后运行即生效
 
-> 这套层级不存在也没关系——游戏用占位图形和默认数值照常运行。
+> 没有配置层级时，游戏使用默认战机模型和默认数值。运行时展开战机下的 `Fighter 3D` 子物体即可在 Scene 视图查看网格。模型的侧倾独立于根物体，不改变 2D 碰撞和射击方向。
 
 ### 二、全局数值（GameTuning）
 创建一个空物体挂 `Game Tuning` 组件，可改：射速、子弹速度与存活、同屏上限、粒子、场地边界等全局项。
@@ -97,6 +98,6 @@ Unity 顶部菜单 **空天战机**：
 
 ## 已知设计取舍
 
-- 美术为代码生成的占位图形（D11），音效为程序化合成波形（D12 升级版），无外部素材依赖
+- 战机网格由代码生成，使用 Resources/FighterHull.shader 绘制明暗和高光。首页和关卡背景使用 Resources 下的图片，音效为程序化合成波形。
 - 关卡配置为代码定义 + 可一键转 ScriptableObject 资源（环境所限，未直接生成 .asset）
 - 战斗机机身随鼠标旋转、枪口朝正前方（D1）；武器单管、可替换模块雏形（D3）
