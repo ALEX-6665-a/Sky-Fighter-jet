@@ -143,6 +143,7 @@ namespace KongTian
 
         public void TakeDamage(int amount)
         {
+            if (!isActiveAndEnabled || _hp <= 0 || !_game.IsActivelyPlaying) return;
             _hp -= amount;
             _flashTimer = 0.12f;
             FxManager.SpawnHit(transform.position, _def.color);
@@ -164,7 +165,7 @@ namespace KongTian
 
         private void OnTriggerEnter2D(Collider2D other)
         {
-            if (_game == null || !_game.IsActivelyPlaying) return;
+            if (!isActiveAndEnabled || _game == null || !_game.IsActivelyPlaying) return;
             var player = other.GetComponent<PlayerController>();
             if (player != null)
             {

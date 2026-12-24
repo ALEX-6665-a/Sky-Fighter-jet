@@ -11,9 +11,12 @@ namespace KongTian
         public GameState State { get; private set; }
         public GameFlow Flow { get; private set; }
         public bool HardMode { get; private set; }
+        // 星图预览和正在游玩的关卡分开，选中星区不会启动战斗。
+        internal int SelectedSector { get; private set; } = -1;
         private bool Frozen => Flow == GameFlow.Paused || Flow == GameFlow.Countdown;
         private double _resumeAt;
         private GUIStyle _pauseText;
+        private FlightUI _flightUI;
         /// <summary>实体是否应活动：仅在实际游玩中。</summary>
         public bool IsActivelyPlaying => Flow == GameFlow.Playing && State == GameState.Playing;
         public int AliveEnemies { get; private set; }
@@ -48,9 +51,10 @@ namespace KongTian
         /// <summary>进入指定关卡。</summary>
         public void StartLevel(int index)
         {
-            if (!ProgressManager.IsUnlocked(index)) return;
+            if (index < 0 || index >= _levels.Length || !ProgressManager.IsUnlocked(index)) return;
             ReleasePause();
-            _currentIndex = Mathf.Clamp(index, 0, _levels.Length - 1);
+            SelectedSector = -1;
+            _currentIndex = index;
 
             State = GameState.Playing;
             Flow = GameFlow.Playing;
@@ -80,6 +84,7 @@ namespace KongTian
         public void BackToMenu()
         {
             ReleasePause();
+            SelectedSector = -1;
             Flow = GameFlow.LevelSelect;
             if (PlayerObject != null) PlayerObject.SetActive(false);
             if (_bulletPool != null) _bulletPool.Reset();
@@ -89,8 +94,20 @@ namespace KongTian
             AliveEnemies = 0;
         }
 
-        private void ShowHome()
+        internal void SelectSector(int index)
         {
+            if (Flow != GameFlow.LevelSelect || index < 0 || index >= _levels.Length) return;
+            SelectedSector = index;
+        }
+
+        internal void BackFromMap()
+        {
+            if (Flow != GameFlow.LevelSelect) return;
+            if (SelectedSector >= 0)
+            {
+                SelectedSector = -1;
+                return;
+            }
             HardMode = false;
             Flow = GameFlow.Menu;
         }
@@ -124,10 +141,11 @@ namespace KongTian
 
         private void Update()
         {
+            _flightUI?.UpdateMap(Flow, SelectedSector, Time.unscaledDeltaTime);
             if (Flow == GameFlow.Menu) return;
             if (Flow == GameFlow.LevelSelect)
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) ShowHome();
+                if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) BackFromMap();
                 return;
             }
 
@@ -203,7 +221,9 @@ namespace KongTian
         {
             EnsureStyles();
             ApplyScale();
-            if (Flow == GameFlow.Menu || Flow == GameFlow.LevelSelect) DrawMenu();
+            if (Flow != GameFlow.Menu) _flightUI ??= new FlightUI();
+            if (Flow == GameFlow.Menu) DrawMenu();
+            else if (Flow == GameFlow.LevelSelect) _flightUI.DrawMap(this, _levels, _player);
             else { DrawHud(); if (Flow == GameFlow.Result) DrawResult(); }
             GameFeel.DrawFlash();
             if (Frozen) DrawPause();
@@ -264,89 +284,41 @@ namespace KongTian
             Fill(Box(0, 8, 34, 3), Cyan);
             Label(Box(45, 0, 310, 20), "S K Y   /   S T R I K E", 14, Cyan, true);
             Label(Box(-3, 25, 366, 91), "空 天 战 机", 64, Color.white, true);
-            if (Flow == GameFlow.Menu)
+            bool ActionButton(int row, string title, string subtitle, Color accent)
             {
-                bool ActionButton(int row, string title, string subtitle, Color accent)
-                {
-                    float y = 160 + row * 105;
-                    Rect rect = Box(0, y, 360, 86);
-                    bool hover = rect.Contains(Event.current.mousePosition);
-                    bool bright = hover || row == 0;
-                    Color face = bright ? accent : new Color32(13, 30, 55, 245);
-                    if (hover)
-                        face = Color.Lerp(face, GUIUtility.hotControl == 0 ? Color.white : Ink, .22f);
-                    Fill(rect, accent, 9 * s);
-                    Fill(Box(1, y + 1, 358, 84), face, 8 * s);
-                    Fill(Box(0, y + 25, 4, 36), bright ? Color.white : accent);
-                    Label(Box(23, y + 9, 260, 37), title, 25, bright ? Ink : Color.white, true);
-                    Label(Box(24, y + 47, 300, 26), subtitle, 15, bright ? Ink : accent);
-                    Label(Box(307, y, 38, 86), ">", 25, bright ? Ink : accent, true, TextAnchor.MiddleCenter);
-                    return GUI.Button(rect, GUIContent.none, GUIStyle.none);
-                }
-
-                bool normal = ActionButton(0, "开始游戏", "普通模式", Cyan);
-                bool hard = ActionButton(1, "困难模式", "敌机生命 +25%   /   移速 +20%", new Color32(255, 177, 86, 255));
-                if (ActionButton(2, "退出游戏", "结束本次飞行", Muted)) QuitGame();
-                if (normal || hard)
-                {
-                    HardMode = hard;
-                    Flow = GameFlow.LevelSelect;
-                }
-                Fill(Box(0, 498, 360, 1), new Color32(70, 108, 144, 200));
-                Label(Box(0, 505, 360, 28), "WASD 移动   /   鼠标瞄准   /   自动射击", 16, Muted);
-                return;
+                float y = 160 + row * 105;
+                Rect rect = Box(0, y, 360, 86);
+                bool hover = rect.Contains(Event.current.mousePosition);
+                bool bright = hover || row == 0;
+                Color face = bright ? accent : new Color32(13, 30, 55, 245);
+                if (hover)
+                    face = Color.Lerp(face, GUIUtility.hotControl == 0 ? Color.white : Ink, .22f);
+                Fill(rect, accent, 9 * s);
+                Fill(Box(1, y + 1, 358, 84), face, 8 * s);
+                Fill(Box(0, y + 25, 4, 36), bright ? Color.white : accent);
+                Label(Box(23, y + 9, 260, 37), title, 25, bright ? Ink : Color.white, true);
+                Label(Box(24, y + 47, 300, 26), subtitle, 15, bright ? Ink : accent);
+                Label(Box(307, y, 38, 86), ">", 25, bright ? Ink : accent, true, TextAnchor.MiddleCenter);
+                return GUI.Button(rect, GUIContent.none, GUIStyle.none);
             }
 
-            Label(Box(0, 142, 200, 30), HardMode ? "困难模式 · 选关" : "普通模式 · 选关",
-                20, HardMode ? new Color32(255, 177, 86, 255) : Color.white, true);
-            int latest = Mathf.Min(ProgressManager.UnlockedIndex, _levels.Length - 1);
-            Label(Box(190, 142, 170, 30), $"已解锁  {latest + 1} / {_levels.Length}",
-                15, Cyan, false, TextAnchor.MiddleRight);
-
-            for (int i = 0; i < _levels.Length; i++)
+            bool normal = ActionButton(0, "开始游戏", "普通模式", Cyan);
+            bool hard = ActionButton(1, "困难模式", "敌机生命 +25%   /   移速 +20%", new Color32(255, 177, 86, 255));
+            if (ActionButton(2, "退出游戏", "结束本次飞行", Muted)) QuitGame();
+            if (normal || hard)
             {
-                LevelConfig level = _levels[i];
-                bool open = ProgressManager.IsUnlocked(i);
-                float y = 188 + i * 96;
-                Rect card = Box(0, y, 360, 82);
-                bool hover = open && card.Contains(Event.current.mousePosition);
-                bool pressed = hover && GUIUtility.hotControl != 0;
-                bool highlight = open && (hover || i == latest);
-                Color face = highlight ? (pressed ? new Color32(49, 179, 214, 255) :
-                    hover ? new Color32(157, 243, 255, 255) : Cyan) :
-                    open ? new Color32(16, 49, 78, 245) : new Color32(13, 27, 51, 235);
-                Color text = highlight ? Ink : open ? Color.white : Muted;
-                Color detail = highlight ? Ink : open ? Cyan : Muted;
-
-                Fill(card, open ? Cyan : new Color32(53, 76, 103, 255), 9 * s);
-                Fill(Box(1, y + 1, 358, 80), face, 8 * s);
-                Fill(Box(0, y + 24, 4, 34), highlight ? Color.white : detail);
-                Label(Box(22, y + 8, 235, 37), level.levelName, 23, text, true);
-                string goal = level.mode == LevelMode.Survival
-                    ? $"生存 {level.duration:0} 秒" : $"消灭全部 {level.waves?.Length ?? 0} 波敌机";
-                Label(Box(23, y + 44, 225, 27), goal, 15, detail);
-                Label(Box(240, y, 100, 82), open ? "出击  >" : "未解锁", 17, detail,
-                    true, TextAnchor.MiddleRight);
-
-                if (open && GUI.Button(card, GUIContent.none, GUIStyle.none))
-                {
-                    StartLevel(i);
-                    return;
-                }
-                if (!open && card.Contains(Event.current.mousePosition))
-                    Label(Box(0, 468, 360, 27), "通关上一关后解锁", 15, Cyan);
+                HardMode = hard;
+                Flow = GameFlow.LevelSelect;
             }
-
             Fill(Box(0, 498, 360, 1), new Color32(70, 108, 144, 200));
-            Rect back = Box(0, 503, 175, 36);
-            Label(back, "<  返回首页  (Esc)", 17,
-                back.Contains(Event.current.mousePosition) ? Color.white : Cyan, true);
-            if (GUI.Button(back, GUIContent.none, GUIStyle.none)) ShowHome();
+            Label(Box(0, 505, 360, 28), "WASD 移动   /   鼠标瞄准   /   自动射击", 16, Muted);
         }
+
         // ---------------- 游戏 HUD ----------------
         private void DrawHud()
         {
             float w = Screen.width;
+            if (Flow == GameFlow.Playing) _flightUI.DrawSkills(_player.Weapon);
             float pad = 24f * _uiScale;
 
             GUI.Label(new Rect(pad, pad, 480 * _uiScale, 50 * _uiScale),

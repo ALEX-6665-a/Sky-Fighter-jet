@@ -97,7 +97,7 @@ namespace KongTian
             game.Init(player, spawner, enemyPool, bulletPool);
             game.PlayerObject = playerGo;
 
-            Debug.Log("[空天战机] M4 自举完成：星空 + 音效 + 手感打磨 + 选关/双关卡逻辑。");
+            Debug.Log("[空天战机] v0.2 已就绪");
         }
     }
 }

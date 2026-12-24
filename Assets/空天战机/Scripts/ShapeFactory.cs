@@ -13,6 +13,43 @@ namespace KongTian
         public static Sprite Square    => _square    ??= MakeSquare(Color.white);
         public static Sprite Starfield => _starfield ??= MakeStarfield();
         public static Sprite Glow      => _glow      ??= MakeGlow();
+        private static Sprite _missile, _blast;
+        public static Sprite Missile => _missile ??= MakeMissile();
+        public static Sprite Blast => _blast ??= MakeBlast();
+
+        private static Sprite MakeMissile()
+        {
+            var tex = new Texture2D(32, 96, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 96; y++)
+            for (int x = 0; x < 32; x++)
+            {
+                float d = Mathf.Abs(x - 15.5f);
+                Color color = Color.clear;
+                if (y < 36 && d < y * .21f) color = new Color(1, .5f, .07f, y / 35f);
+                if (y >= 32 && y < 54 && d < (54 - y) * .74f) color = new Color(1, .34f, .08f);
+                if (y >= 34 && d < Mathf.Min(7, (96 - y) * .4f))
+                    color = y > 75 || y < 42 ? new Color(1, .36f, .12f) : Color.white;
+                tex.SetPixel(x, y, color);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 32, 96), Vector2.one * .5f, 80);
+        }
+
+        private static Sprite MakeBlast()
+        {
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float r = new Vector2(x - 127.5f, y - 127.5f).magnitude / 128f;
+                float edge = Mathf.Clamp01(1 - Mathf.Abs(r - .975f) * 40);
+                float core = Mathf.Clamp01(1 - r);
+                tex.SetPixel(x, y, new Color(1, .44f + .4f * edge, .1f, edge + core * core * .8f));
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), Vector2.one * .5f, size);
+        }
 
         /// <summary>战斗机：主机身 + 两侧机翼 + 尾部，机头朝 +Y。</summary>
         private static Sprite MakeJet(Color body, Color wing)

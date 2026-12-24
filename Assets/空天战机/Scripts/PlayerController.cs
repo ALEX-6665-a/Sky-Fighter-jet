@@ -7,7 +7,14 @@ namespace KongTian
     public class PlayerController : MonoBehaviour, IDamageable
     {
         private float _hp = GameConfig.PlayerMaxHp;
-        private float _fireTimer;
+        private readonly WeaponBase[] _weapons = { new Cannon(), new HeavyCannon() };
+        private int _equipped;
+        public WeaponBase Weapon => _weapons[_equipped];
+
+        public void NextWeapon()
+        {
+            if (_game.Flow == GameFlow.LevelSelect) _equipped = (_equipped + 1) % _weapons.Length;
+        }
         private float _invincibleTimer;
         private Vector2 _bounds;
 
@@ -23,7 +30,7 @@ namespace KongTian
         public void ResetForRestart()
         {
             _hp = GameConfig.PlayerMaxHp;
-            _fireTimer = 0f;
+            Weapon.Reset();
             _invincibleTimer = 0f;
             transform.position = Vector3.zero;
             transform.up = Vector3.up;
@@ -72,13 +79,7 @@ namespace KongTian
             if (dir.sqrMagnitude > 0.0001f)
                 transform.up = dir.normalized;
 
-            // --- 自动持续射击 ---
-            _fireTimer -= Time.deltaTime;
-            if (_fireTimer <= 0f)
-            {
-                _fireTimer = GameConfig.PlayerFireInterval;
-                Fire();
-            }
+            Weapon.Tick(this, Time.deltaTime, Input.GetKeyDown(KeyCode.Q), Input.GetKeyDown(KeyCode.E));
 
             // --- 受击无敌帧闪烁 ---
             if (_invincibleTimer > 0f)
@@ -90,13 +91,12 @@ namespace KongTian
             if (_model != null) _model.Fly(Vector2.Dot(move, transform.right), _sr.enabled);
         }
 
-        private void Fire()
+        public Bullet SpawnShot(Vector2 dir, float offset, int damage)
         {
-            Vector2 dir = transform.up;
-            Vector2 spawnPos = (Vector2)transform.position + dir * 0.6f;
+            Vector2 spawnPos = (Vector2)transform.position + dir * .6f + (Vector2)transform.right * offset;
             var bullet = _bulletPool.Get();
-            bullet.Init(spawnPos, dir, true, GameConfig.PlayerBulletDamage);
-            AudioManager.Play(AudioManager.Sfx.Shoot);
+            bullet.Init(spawnPos, dir, true, damage);
+            return bullet;
         }
 
         public void TakeDamage(int amount)

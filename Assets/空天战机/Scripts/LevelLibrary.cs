@@ -15,6 +15,7 @@ namespace KongTian
                 var result = new LevelConfig[assets.Length];
                 for (int i = 0; i < assets.Length; i++) result[i] = assets[i].ToRuntimeConfig();
                 Debug.Log($"[空天战机] 从 Resources 加载了 {result.Length} 个关卡资源");
+                System.Array.Sort(result, (a, b) => a.levelIndex.CompareTo(b.levelIndex));
                 return result;
             }
             Debug.Log("[空天战机] 未找到关卡资源，使用代码内置配置");

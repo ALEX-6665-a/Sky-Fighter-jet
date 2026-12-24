@@ -35,6 +35,19 @@ namespace KongTian
         [Tooltip("子弹存活时间（秒）")] public float bulletLifetime = 2.5f;
         [Tooltip("子弹伤害")] public int bulletDamage = 10;
 
+        [Header("E 过载")]
+        [Min(0.1f), Tooltip("双发持续秒数")] public float overloadDuration = 5f;
+        [Min(0.1f), Tooltip("过载结束后开始冷却（秒）")] public float overloadCooldown = 12f;
+        [Min(1.01f), Tooltip("过载期间的射速倍率")] public float overloadFireRate = 1.6f;
+
+        [Header("Q 范围导弹")]
+        [Min(0.1f)] public float missileCooldown = 7f;
+        [Min(1)] public int missileDamage = 65;
+        [Min(0.1f)] public float missileRadius = 2.2f;
+        [Min(1f)] public float missileSpeed = 16f;
+        [Min(0.5f), Tooltip("达到射程后自动引爆")] public float missileRange = 10f;
+        [Min(0.1f), Tooltip("重炮三枚齐射的冷却时间")] public float salvoCooldown = 10f;
+
         [Header("敌方子弹")]
         public float enemyBulletSpeed = 8f;
         public float enemyBulletLifetime = 4f;

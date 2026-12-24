@@ -155,6 +155,15 @@ MonoBehaviour:
   playerSpeed: 6
   playerFireInterval: 0.2
   playerInvincible: 0.5
+  overloadDuration: 5
+  overloadCooldown: 12
+  overloadFireRate: 1.6
+  missileCooldown: 7
+  missileDamage: 65
+  missileRadius: 2.2
+  missileSpeed: 16
+  missileRange: 10
+  salvoCooldown: 10
   bulletSpeed: 14
   bulletLifetime: 2.5
   bulletDamage: 10
